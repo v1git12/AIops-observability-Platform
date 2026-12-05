@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {"id": "latency_p95_high", "metric": "http.server.request.duration", "stat": "p95", "op": ">", "value": 1.0, "unit": "s", "severity": "high", "min_consecutive": 3},
+    {"id": "error_ratio_high", "metric": "http.server.error_ratio", "op": ">", "value": 0.05, "unit": "ratio", "severity": "high", "min_consecutive": 3},
+    {"id": "cpu_high", "metric": "process.cpu.utilization", "op": ">", "value": 0.85, "unit": "ratio", "severity": "medium", "min_consecutive": 3},
+    {"id": "memory_high", "metric": "system.memory.utilization", "op": ">", "value": 0.90, "unit": "ratio", "severity": "high", "min_consecutive": 3},
+    {"id": "disk_high", "metric": "system.disk.utilization", "op": ">", "value": 0.90, "unit": "ratio", "severity": "critical", "min_consecutive": 3},
+    {"id": "db_pool_pending_high", "metric": "db.client.connection.pending_requests", "op": ">", "value": 5, "unit": "requests", "severity": "high", "min_consecutive": 3},
+    {"id": "queue_depth_high", "metric": "messaging.queue.depth", "op": ">", "value": 500, "unit": "messages", "severity": "medium", "min_consecutive": 3},
+    {"id": "cache_hit_low", "metric": "cache.hit_ratio", "op": "<", "value": 0.5, "unit": "ratio", "severity": "medium", "min_consecutive": 3}
+  ]
+}

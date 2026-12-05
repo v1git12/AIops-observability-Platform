@@ -1,0 +1,8 @@
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+httpx==0.29.0
+python-dotenv==1.2.4
+pydantic==2.14.4
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1
+pytest==9.2.0

@@ -1,0 +1,26 @@
+[
+  {
+    "key": "db_pool",
+    "title": "DB connection pool exhausted",
+    "symptoms": ["connection pool", "pending_requests", "PoolTimeoutError", "timeout waiting for connection", "pool saturated"],
+    "fix_action": "increase_db_pool",
+    "steps": ["Confirm db.client.connection.pending_requests is high on the affected service", "Raise the pool max size (20 -> 40) and roll the config", "Verify pending requests drop to 0"],
+    "added_by": "seed"
+  },
+  {
+    "key": "memory_pressure",
+    "title": "Memory pressure / heap exhaustion",
+    "symptoms": ["system.memory.utilization", "GC overhead", "OutOfMemoryError", "heap"],
+    "fix_action": "restart_service",
+    "steps": ["Confirm sustained memory growth with GC overhead logs", "Rolling-restart the affected service pods", "Open a ticket to investigate the leak"],
+    "added_by": "seed"
+  },
+  {
+    "key": "disk_full",
+    "title": "Disk full on database volume",
+    "symptoms": ["system.disk.utilization", "No space left on device", "WAL archive backlog", "disk usage"],
+    "fix_action": "cleanup_disk",
+    "steps": ["Identify the largest consumers (WAL archive, logs)", "Purge archived WAL older than retention and rotate logs", "Verify disk utilization is below 80%"],
+    "added_by": "seed"
+  }
+]

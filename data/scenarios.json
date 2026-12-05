@@ -1,0 +1,173 @@
+[
+  {
+    "id": "db_pool_exhaustion",
+    "title": "Inventory DB connection pool exhausted",
+    "service": "inventory-svc", "severity": "high", "shape": "ramp", "ramp_ticks": 6,
+    "description": "Inventory service saturates its Postgres connection pool; requests queue and time out.",
+    "ground_truth_root_cause_id": "db_connection_pool_exhausted",
+    "root_cause_text": "inventory-svc database connection pool exhausted (pool size too small for current load)",
+    "root_cause_keywords": ["connection pool", "pool exhausted", "pool size", "pool saturat", "poolTimeout", "max connections"],
+    "runbook_key": "db_pool", "correct_fix": "increase_db_pool",
+    "effects": [
+      {"service": "inventory-svc", "metric": "pool_used", "to": 20},
+      {"service": "inventory-svc", "metric": "pool_pending", "to": 40},
+      {"service": "inventory-svc", "metric": "latency", "to": 3.5},
+      {"service": "inventory-svc", "metric": "error_rate", "to": 0.25},
+      {"service": "checkout-api", "metric": "latency", "to": 2.2},
+      {"service": "checkout-api", "metric": "error_rate", "to": 0.12}
+    ],
+    "faults": [
+      {"service": "inventory-svc", "span": "pool.acquire", "extra_ms": 3000, "prob": 0.7,
+       "error": {"type": "PoolTimeoutError", "message": "timeout waiting for connection from pool (size=20, pending=40)", "code": 503}}
+    ],
+    "logs": [
+      {"service": "inventory-svc", "severity": "ERROR", "body": "Timeout waiting for connection from pool (pool_size=20, pending_requests=40)",
+       "exception": "PoolTimeoutError", "span": "pool.acquire", "per_tick": 2, "min_level": 0.3},
+      {"service": "inventory-svc", "severity": "WARN", "body": "connection pool saturated: 20/20 connections in use",
+       "per_tick": 1, "min_level": 0.5}
+    ]
+  },
+  {
+    "id": "memory_leak",
+    "title": "Payment service memory leak",
+    "service": "payment-svc", "severity": "high", "shape": "ramp", "ramp_ticks": 14,
+    "description": "payment-svc heap grows steadily; GC pressure increases latency until the process runs out of memory.",
+    "ground_truth_root_cause_id": "memory_leak",
+    "root_cause_text": "payment-svc memory leak (unbounded in-process cache growth causing heap exhaustion)",
+    "root_cause_keywords": ["memory leak", "heap", "gc overhead", "out of memory", "unbounded", "memory growth"],
+    "runbook_key": "memory_pressure", "correct_fix": "restart_service",
+    "effects": [
+      {"service": "payment-svc", "metric": "memory", "to": 0.97},
+      {"service": "payment-svc", "metric": "cpu", "to": 0.6},
+      {"service": "payment-svc", "metric": "latency", "to": 0.9},
+      {"service": "payment-svc", "metric": "error_rate", "to": 0.10}
+    ],
+    "faults": [
+      {"service": "payment-svc", "span": "POST /charge", "extra_ms": 400, "prob": 0.3,
+       "error": {"type": "OutOfMemoryError", "message": "Java heap space", "code": 500}}
+    ],
+    "logs": [
+      {"service": "payment-svc", "severity": "WARN", "body": "GC overhead high: heap 92% used, full GC every 3s",
+       "per_tick": 1, "min_level": 0.4},
+      {"service": "payment-svc", "severity": "ERROR", "body": "java.lang.OutOfMemoryError: Java heap space",
+       "exception": "OutOfMemoryError", "per_tick": 1, "min_level": 0.85}
+    ]
+  },
+  {
+    "id": "bad_deploy",
+    "title": "Checkout bad deployment (regression)",
+    "service": "checkout-api", "severity": "critical", "shape": "ramp", "ramp_ticks": 2,
+    "description": "A new checkout-api release enables a discount engine that throws on null discounts.",
+    "ground_truth_root_cause_id": "bad_deploy_regression",
+    "root_cause_text": "checkout-api release 3.9.0 (deployment dep-4821, new_discount_engine flag) introduced a NullPointerException regression",
+    "root_cause_keywords": ["deploy", "release", "3.9.0", "rollback", "new_discount_engine", "regression", "dep-4821"],
+    "runbook_key": null, "correct_fix": "rollback_deploy",
+    "deploy": {"service": "checkout-api", "to_version": "3.9.0", "deployment_id": "dep-4821", "feature_flag": "new_discount_engine"},
+    "effects": [
+      {"service": "checkout-api", "metric": "error_rate", "to": 0.35},
+      {"service": "checkout-api", "metric": "latency", "to": 1.6}
+    ],
+    "faults": [
+      {"service": "checkout-api", "span": "POST /checkout", "extra_ms": 50, "prob": 0.8,
+       "error": {"type": "NullPointerException", "message": "Cannot invoke CartService.applyDiscount() because discount is null", "code": 500}}
+    ],
+    "logs": [
+      {"service": "checkout-api", "severity": "ERROR", "body": "NullPointerException in CartService.applyDiscount (new_discount_engine enabled)",
+       "exception": "NullPointerException", "span": "POST /checkout", "per_tick": 2, "min_level": 0.3}
+    ]
+  },
+  {
+    "id": "upstream_timeout",
+    "title": "Payment gateway upstream timeouts",
+    "service": "payment-svc", "severity": "high", "shape": "ramp", "ramp_ticks": 4,
+    "description": "The third-party payment gateway responds slowly; payment-svc calls time out and checkout fails.",
+    "ground_truth_root_cause_id": "upstream_dependency_timeout",
+    "root_cause_text": "third-party payment-gateway dependency is timing out (slow upstream), cascading to payment-svc and checkout-api",
+    "root_cause_keywords": ["upstream", "payment-gateway", "gateway", "third-party", "dependency", "read timed out", "circuit breaker"],
+    "runbook_key": null, "correct_fix": "enable_circuit_breaker",
+    "effects": [
+      {"service": "payment-svc", "metric": "latency", "to": 4.5},
+      {"service": "payment-svc", "metric": "error_rate", "to": 0.2},
+      {"service": "checkout-api", "metric": "latency", "to": 5.0},
+      {"service": "checkout-api", "metric": "error_rate", "to": 0.18}
+    ],
+    "faults": [
+      {"service": "payment-svc", "span": "POST payment-gateway /v1/charge", "extra_ms": 4500, "prob": 0.6,
+       "error": {"type": "ReadTimeout", "message": "Read timed out after 5000ms (payment-gateway)", "code": 504}}
+    ],
+    "logs": [
+      {"service": "payment-svc", "severity": "ERROR", "body": "payment-gateway request timed out after 5000ms",
+       "exception": "ReadTimeout", "span": "POST payment-gateway /v1/charge", "per_tick": 2, "min_level": 0.3},
+      {"service": "checkout-api", "severity": "WARN", "body": "upstream payment-svc responded 504 Gateway Timeout",
+       "per_tick": 1, "min_level": 0.4}
+    ]
+  },
+  {
+    "id": "cache_stampede",
+    "title": "Redis cache stampede after mass key expiry",
+    "service": "redis", "severity": "high", "shape": "ramp", "ramp_ticks": 5,
+    "description": "A large set of cache keys expires at once; reads fall through to Postgres and overload it.",
+    "ground_truth_root_cause_id": "cache_stampede",
+    "root_cause_text": "cache stampede: mass key expiry at the same TTL boundary dropped hit ratio and overloaded postgres",
+    "root_cause_keywords": ["cache stampede", "stampede", "mass key expiry", "ttl", "cache miss", "thundering herd", "hit ratio"],
+    "runbook_key": null, "correct_fix": "warm_cache",
+    "effects": [
+      {"service": "redis", "metric": "cache_hit", "to": 0.2},
+      {"service": "postgres", "metric": "cpu", "to": 0.96},
+      {"service": "inventory-svc", "metric": "latency", "to": 1.8},
+      {"service": "inventory-svc", "metric": "error_rate", "to": 0.08}
+    ],
+    "faults": [
+      {"service": "inventory-svc", "span": "SELECT inventory", "extra_ms": 1500, "prob": 0.8},
+      {"service": "postgres", "span": "postgres: SELECT inventory", "extra_ms": 1400, "prob": 0.8}
+    ],
+    "logs": [
+      {"service": "redis", "severity": "WARN", "body": "cache miss ratio 80%: mass key expiry at TTL boundary (expired_keys=118000)",
+       "per_tick": 1, "min_level": 0.4},
+      {"service": "postgres", "severity": "WARN", "body": "slow query: SELECT qty FROM inventory WHERE sku = $1 took 1480ms (cpu saturation)",
+       "per_tick": 2, "min_level": 0.4}
+    ]
+  },
+  {
+    "id": "disk_full",
+    "title": "Postgres disk full (WAL growth)",
+    "service": "postgres", "severity": "critical", "shape": "ramp", "ramp_ticks": 12,
+    "description": "WAL archiving stalls and the data volume fills up; writes begin to fail.",
+    "ground_truth_root_cause_id": "disk_full_wal_growth",
+    "root_cause_text": "postgres data volume full due to WAL archive backlog (no space left on device)",
+    "root_cause_keywords": ["disk", "wal", "no space left", "volume full", "archive backlog", "disk usage"],
+    "runbook_key": "disk_full", "correct_fix": "cleanup_disk",
+    "effects": [
+      {"service": "postgres", "metric": "disk", "to": 0.98},
+      {"service": "inventory-svc", "metric": "error_rate", "to": 0.1}
+    ],
+    "faults": [
+      {"service": "inventory-svc", "span": "SELECT inventory", "extra_ms": 100, "prob": 0.35,
+       "error": {"type": "IOError", "message": "could not write to file: No space left on device", "code": 500}}
+    ],
+    "logs": [
+      {"service": "postgres", "severity": "WARN", "body": "disk usage 93% on /var/lib/postgresql (WAL archive backlog)",
+       "per_tick": 1, "min_level": 0.6},
+      {"service": "postgres", "severity": "ERROR", "body": "PANIC: could not write to file \"pg_wal/xlogtemp\": No space left on device",
+       "exception": "IOError", "per_tick": 1, "min_level": 0.9}
+    ]
+  },
+  {
+    "id": "false_alarm_spike",
+    "title": "Transient latency spike (nightly batch)",
+    "service": "checkout-api", "severity": "low", "shape": "spike", "duration_ticks": 4, "ramp_ticks": 1,
+    "description": "A short batch job causes a brief latency blip that heals by itself.",
+    "false_alarm": true,
+    "ground_truth_root_cause_id": "transient_batch_spike",
+    "root_cause_text": "transient latency spike caused by a short nightly batch job; self-resolved",
+    "root_cause_keywords": ["transient", "batch", "self-resolv", "false alarm"],
+    "runbook_key": null, "correct_fix": null,
+    "effects": [
+      {"service": "checkout-api", "metric": "latency", "to": 1.8}
+    ],
+    "faults": [],
+    "logs": [
+      {"service": "checkout-api", "severity": "INFO", "body": "nightly report batch started", "per_tick": 1, "min_level": 0.1}
+    ]
+  }
+]
