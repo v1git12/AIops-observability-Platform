@@ -1,5 +1,9 @@
 # AIOps Agents: Observability → SRE → RCA → Human
 
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="AIOps agent architecture diagram" width="100%">
+</p>
+
 A demo of agentic incident response on **synthetic OpenTelemetry telemetry**. A chatbot and three cooperating LLM agents handle incidents end to end, with a human making the final call:
 
 1. **Observability agent** confirms a threshold breach and hands off to SRE.
@@ -7,7 +11,9 @@ A demo of agentic incident response on **synthetic OpenTelemetry telemetry**. A 
 3. **RCA agent** reconstructs the timeline from logs, traces, metrics and deploy markers and proposes ranked hypotheses.
 4. **You** approve, reject or ask for more analysis, and can add the fix to the runbook so the next occurrence is resolved by SRE alone.
 
-Every agent produces a structured, schema-validated **handoff** for the next one. Models run through [OpenRouter](https://openrouter.ai) (default `anthropic/claude-sonnet-5.5`).
+<p align="center">
+  <img src="docs/images/incident-flow.svg" alt="Incident response workflow from detection to human decision" width="100%">
+</p>
 
 ## Run it
 
